@@ -39,14 +39,24 @@ locals {
   signing_name  = "${local.prefix}-app-signing-key"
   webhook_name  = "${local.prefix}-app-webhook"
   token_name    = "${local.prefix}-app-token"
+}
 
-  # In a real stack this map comes from the Libre DevOps labels module.
-  labels = {
+# Labels first: one set for everything the stack makes, from the Libre DevOps labels module. It makes
+# the values safe for Google Cloud (lower case, no slash or at sign) and adds where the run came from.
+module "labels" {
+  source  = "libre-devops/labels/google"
+  version = "~> 8.0"
+
+  environment = "prd"
+  cost_centre = "1888/67"
+  owner       = "platform@example.com"
+
+  deployed_branch = var.deployed_branch
+  deployed_repo   = var.deployed_repo
+
+  additional_labels = {
     application = "terraform-google-secret-manager-secret"
-    cost_centre = "1888-67"
-    environment = terraform.workspace
     managed_by  = "terraform"
-    owner       = "platform-example-com"
   }
 }
 
@@ -80,7 +90,7 @@ resource "random_password" "webhook" {
 module "secrets" {
   source = "../../"
 
-  labels = local.labels
+  labels = module.labels.labels
 
   # The values are kept in two named regions, and nowhere else. Each region is charged for.
   replicas = {
@@ -193,6 +203,7 @@ module "secrets" {
 
 | Name | Source | Version |
 | ---- | ------ | ------- |
+| <a name="module_labels"></a> [labels](#module\_labels) | libre-devops/labels/google | ~> 8.0 |
 | <a name="module_secrets"></a> [secrets](#module\_secrets) | ../../ | n/a |
 
 ## Resources
@@ -206,6 +217,8 @@ module "secrets" {
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_deployed_branch"></a> [deployed\_branch](#input\_deployed\_branch) | Git branch the deployment came from. Auto-filled in CI from TF\_VAR\_deployed\_branch. | `string` | `""` | no |
+| <a name="input_deployed_repo"></a> [deployed\_repo](#input\_deployed\_repo) | Repository URL the deployment came from. Auto-filled in CI from TF\_VAR\_deployed\_repo. | `string` | `""` | no |
 | <a name="input_loc"></a> [loc](#input\_loc) | Outfix: short Google Cloud region code used in resource names (for example euw2). | `string` | `"euw2"` | no |
 | <a name="input_regions"></a> [regions](#input\_regions) | Map of short region codes to Google Cloud region names. | `map(string)` | <pre>{<br/>  "eun1": "europe-north1",<br/>  "euw1": "europe-west1",<br/>  "euw2": "europe-west2",<br/>  "use1": "us-east1"<br/>}</pre> | no |
 | <a name="input_short"></a> [short](#input\_short) | Infix: short product code used in resource names. | `string` | `"ldo"` | no |

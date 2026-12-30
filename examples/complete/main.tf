@@ -9,14 +9,24 @@ locals {
   signing_name  = "${local.prefix}-app-signing-key"
   webhook_name  = "${local.prefix}-app-webhook"
   token_name    = "${local.prefix}-app-token"
+}
 
-  # In a real stack this map comes from the Libre DevOps labels module.
-  labels = {
+# Labels first: one set for everything the stack makes, from the Libre DevOps labels module. It makes
+# the values safe for Google Cloud (lower case, no slash or at sign) and adds where the run came from.
+module "labels" {
+  source  = "libre-devops/labels/google"
+  version = "~> 8.0"
+
+  environment = "prd"
+  cost_centre = "1888/67"
+  owner       = "platform@example.com"
+
+  deployed_branch = var.deployed_branch
+  deployed_repo   = var.deployed_repo
+
+  additional_labels = {
     application = "terraform-google-secret-manager-secret"
-    cost_centre = "1888-67"
-    environment = terraform.workspace
     managed_by  = "terraform"
-    owner       = "platform-example-com"
   }
 }
 
@@ -50,7 +60,7 @@ resource "random_password" "webhook" {
 module "secrets" {
   source = "../../"
 
-  labels = local.labels
+  labels = module.labels.labels
 
   # The values are kept in two named regions, and nowhere else. Each region is charged for.
   replicas = {
